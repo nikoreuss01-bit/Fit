@@ -12,7 +12,7 @@
 <style>
  :root{--bg:#0a0a12;--card:#151522;--card2:#20203a;--txt:#f5f5fc;--mut:#8b8ba7;--acc:#7c5cff;--acc2:#ff5c9d}
  *{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
- body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;margin:0;background:radial-gradient(1000px 500px at 80% -10%,#2a1a5e66,transparent),radial-gradient(800px 400px at -10% 10%,#5e1a3f55,transparent),var(--bg);background-attachment:fixed;color:var(--txt);padding-bottom:190px}
+ body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;margin:0;background:radial-gradient(1000px 500px at 80% -10%,#2a1a5e66,transparent),radial-gradient(800px 400px at -10% 10%,#5e1a3f55,transparent),var(--bg);background-attachment:fixed;color:var(--txt);padding-bottom:130px}
  .page{display:none;padding:20px 16px;padding-top:max(20px,env(safe-area-inset-top))}
  .page.on{display:block;animation:in .3s ease}
  @keyframes in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
@@ -54,9 +54,12 @@
  .chip.on{background:linear-gradient(135deg,#7c5cff,#ff5c9d);border:0;font-weight:700}
  small{color:var(--mut)}
  .sug{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
- .sug button{padding:9px 14px;border-radius:18px;border:1px solid #7c5cff66;background:#7c5cff22;color:var(--txt);font-size:14px}
- .tabbar{position:fixed;bottom:64px;left:12px;right:12px;display:flex;background:#14141ff2;border:1px solid #ffffff14;border-radius:26px;padding:8px 6px;z-index:9;box-shadow:0 16px 40px -10px #000}
- .tabbar button{flex:1;background:none;border:0;color:var(--mut);font-size:12px;padding:12px 0;border-radius:20px;font-weight:600}
+ .sug button{padding:9px 14px;border-radius:18px;border:1px solid #7c5cff66;background:#7c5cff22;color:var(--txt);font-size:14px;text-align:left}
+ .sug button.own{border-color:#2ee59d88;background:#2ee59d22}
+ .sug button.web{border-color:#5c8dff88;background:#5c8dff22}
+ .sug button.add{border-style:dashed;border-color:#ffffff55;background:none}
+ .tabbar{position:fixed;bottom:0;left:0;right:0;display:flex;background:#12121ff5;border-top:1px solid #ffffff14;padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:9}
+ .tabbar button{flex:1;background:none;border:0;color:var(--mut);font-size:13px;padding:12px 0;border-radius:16px;font-weight:600}
  .tabbar button.on{color:#fff;background:#ffffff18}
  .sets .row{align-items:center;margin:4px 0}
  .sets .lab{flex:0 0 100px;font-size:14px;color:var(--mut)}
@@ -100,15 +103,26 @@
 
  <h3>Ganzes Rezept</h3>
  <div class="card rez">
-  <textarea id="rez" rows="3" placeholder="Tippe oder diktiere mit dem Mikrofon der Tastatur: Spaghetti 200 Gramm, Tomatensauce 150 Gramm, Rinderfaschiertes 300 Gramm, Zwiebeln 50 Gramm"></textarea>
+  <textarea id="rez" rows="3" placeholder="Tippe oder diktiere mit dem Mikrofon der Tastatur: Spaghetti 200 Gramm, Tomatensauce 150 Gramm, Rinderfaschiertes 300 Gramm"></textarea>
   <button class="b" onclick="parseRezept()">Zutaten erkennen</button>
  </div>
 
- <h3>Einzeln suchen</h3>
- <input id="q" placeholder="Tippe z.B. rin ..." oninput="suggest()" autocomplete="off">
+ <h3>Lebensmittel suchen</h3>
+ <input id="q" placeholder="z.B. Milchreis, Nussplunder, Snickers ..." oninput="suggestDelay()" autocomplete="off">
  <div class="sug" id="sug"></div>
  <div id="basket"></div>
  <button class="b g" id="saveBtn" style="display:none" onclick="saveMeal()">Zu <span id="mealName"></span> speichern</button>
+
+ <div class="card" id="ownBox" style="display:none">
+  <b>Eigenes Lebensmittel anlegen</b><br><small>Werte pro 100 Gramm, steht meist hinten auf der Packung. Die App merkt es sich.</small>
+  <input id="oName" placeholder="Name">
+  <div class="row"><input id="oK" type="number" inputmode="decimal" placeholder="kcal"><input id="oE" type="number" inputmode="decimal" placeholder="Eiweiß g"></div>
+  <div class="row"><input id="oF" type="number" inputmode="decimal" placeholder="Fett g"><input id="oKH" type="number" inputmode="decimal" placeholder="Kohlenh. g"></div>
+  <input id="oZ" type="number" inputmode="decimal" placeholder="Zucker g">
+  <button class="b g" onclick="saveOwn()">Speichern und hinzufügen</button>
+  <button class="r" onclick="$('ownBox').style.display='none'">Abbrechen</button>
+ </div>
+
  <div id="meals"></div>
 
  <h3>Sport eintragen</h3>
@@ -131,6 +145,8 @@
  <small>Zucker (g)</small><input id="setZ" type="number" inputmode="numeric">
  <button class="b g" onclick="saveTargets()">Speichern</button>
  <small id="setOk"></small>
+ <h3>Meine eigenen Lebensmittel</h3>
+ <div id="ownList"></div>
 </div>
 
 <div class="tabbar" id="tabbar">
@@ -147,7 +163,7 @@ const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const MEALS=['Frühstück','Mittagessen','Abendessen','Snack'];
 const DAYS=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
-let meal=0,basket=[];
+let meal=0,basket=[],webHits=[],timer=null,lastQ='';
 
 // pro 100 g: [kcal, Eiweiß, Fett, Kohlenhydrate, Zucker]
 const LISTE={
@@ -156,7 +172,8 @@ const LISTE={
  'Salat':[15,1,0,2,1],'Tomaten':[18,1,0,3,3],'Tomatensauce':[45,2,1,8,6],'Gurke':[12,1,0,2,1],'Paprika':[30,1,0,6,4],'Zwiebeln':[40,1,0,9,4],'Knoblauch':[150,6,1,30,1],'Karotten':[35,1,0,8,5],'Brokkoli':[34,3,0,4,2],'Spinat':[23,3,0,2,0],'Pilze':[22,3,0,2,1],
  'Käse':[350,25,28,0,0],'Parmesan':[390,35,28,0,0],'Mozzarella':[250,18,19,1,1],'Milch':[64,3,4,5,5],'Joghurt':[60,4,3,5,5],'Topfen':[100,12,4,3,3],'Butter':[740,1,82,1,1],'Olivenöl':[880,0,100,0,0],'Sahne':[300,2,30,3,3],'Proteinpulver':[380,75,6,8,5],
  'Apfel':[52,0,0,14,10],'Banane':[90,1,0,21,15],'Orange':[47,1,0,9,8],'Zucker':[400,0,0,100,100],'Mehl':[340,10,1,70,1],
- 'Snickers':[490,9,24,60,50],'Mars':[450,4,17,70,60],'Twix':[490,5,24,65,45],'Kinderschokolade':[560,8,35,52,50],'Kinderriegel':[570,9,36,50,45],'Nutella':[540,6,31,57,56],'Milka':[530,6,30,58,56],'Haribo':[340,7,0,77,46],'Oreo':[480,5,20,69,38],'Schokolade':[540,7,31,57,52],'Chips':[530,6,33,50,2],'Pizza':[250,11,10,30,3],'Pommes':[300,4,15,38,0],'Cola':[42,0,0,11,11],'Red Bull':[45,0,0,11,11]
+ 'Milchreis':[120,3,3,20,9],'Nussplunder':[420,7,22,48,20],'Croissant':[400,8,22,43,6],'Kinderschokolade':[560,8,35,52,50],'Kinderriegel':[570,9,36,50,45],
+ 'Snickers':[490,9,24,60,50],'Mars':[450,4,17,70,60],'Twix':[490,5,24,65,45],'Nutella':[540,6,31,57,56],'Milka':[530,6,30,58,56],'Haribo':[340,7,0,77,46],'Oreo':[480,5,20,69,38],'Schokolade':[540,7,31,57,52],'Chips':[530,6,33,50,2],'Pizza':[250,11,10,30,3],'Pommes':[300,4,15,38,0],'Cola':[42,0,0,11,11],'Red Bull':[45,0,0,11,11]
 };
 
 const UEBUNGEN=['Bankdrücken','Schrägbankdrücken','Butterfly','Schulterdrücken','Seitheben','Trizepsdrücken','Dips','Liegestütze','Klimmzüge','Latzug','Rudern','Kreuzheben','Kniebeugen','Beinpresse','Beinstrecker','Beinbeuger','Wadenheben','Bizepscurls','Hammercurls','Face Pulls','Schulterheben','Bauchpresse','Plank','Hip Thrust','Ausfallschritte','Rumänisches Kreuzheben'];
@@ -165,6 +182,8 @@ const SPORT={'Handball':600,'Fußball':600,'Laufen':700,'Radfahren':500,'Schwimm
 
 const PROF=()=>load('profile',null);
 const TARGETS=()=>load('targets',null);
+const OWN=()=>load('own',{});
+function alleFood(){return Object.assign({},LISTE,OWN())}
 
 function calcTargets(p){
  const bmr=10*p.w+6.25*p.h-5*p.age+(p.sex=='m'?5:-161);
@@ -209,31 +228,92 @@ function showProfile(){
  $('profInfo').innerHTML='<div class="card"><b>'+p.name+'</b><br><small>'+(p.sex=='m'?'Männlich':'Weiblich')+' · '+p.age+' Jahre · '+p.h+' cm · '+p.w+' kg · Ziel '+(p.z||'-')+' kg</small></div>';
  $('setK').value=t.k;$('setE').value=t.e;$('setKH').value=t.kh;$('setF').value=t.f;$('setZ').value=t.z;
  $('setOk').textContent='';
+ const o=OWN();const keys=Object.keys(o);
+ $('ownList').innerHTML=keys.length?keys.map(k=>'<div class="card">'+k+' <small>'+o[k][0]+' kcal / 100 g</small> <button class="r" data-n="'+k+'" onclick="delOwn(this.dataset.n)">löschen</button></div>').join(''):'<small>Noch keine eigenen Lebensmittel.</small>';
 }
+
+function delOwn(n){const o=OWN();delete o[n];save('own',o);showProfile()}
 
 function saveTargets(){
  save('targets',{k:+$('setK').value,e:+$('setE').value,kh:+$('setKH').value,f:+$('setF').value,z:+$('setZ').value});
  $('setOk').textContent='Gespeichert';
 }
 
-// ---------- Essen ----------
-function suggest(){
- const q=$('q').value.trim().toLowerCase();
+// ---------- Essen: Suche lokal und online ----------
+function suggestDelay(){
+ suggest(false);
+ clearTimeout(timer);
+ timer=setTimeout(()=>suggest(true),500);
+}
+
+function suggest(online){
+ const raw=$('q').value.trim();const q=raw.toLowerCase();
  if(!q){$('sug').innerHTML='';return}
- const hits=Object.keys(LISTE).filter(n=>n.toLowerCase().indexOf(q)>-1).sort((a,b)=>(a.toLowerCase().indexOf(q)==0?0:1)-(b.toLowerCase().indexOf(q)==0?0:1)).slice(0,8);
- $('sug').innerHTML=hits.map((n,i)=>'<button data-n="'+n+'" onclick="pick(this.dataset.n)">'+n+'</button>').join('')||'<small>Nichts gefunden</small>';
+ const own=OWN();
+ const F=alleFood();
+ const hits=Object.keys(F).filter(n=>n.toLowerCase().indexOf(q)>-1).sort((a,b)=>(a.toLowerCase().indexOf(q)==0?0:1)-(b.toLowerCase().indexOf(q)==0?0:1)).slice(0,8);
+ let html=hits.map(n=>'<button class="'+(own[n]?'own':'')+'" data-n="'+n+'" onclick="pick(this.dataset.n)">'+n+'</button>').join('');
+ if(online){
+  html+=webHits.map((h,i)=>'<button class="web" onclick="pickWeb('+i+')">'+h.name+'<br><small>'+Math.round(h.w[0])+' kcal</small></button>').join('');
+ }else{
+  html+=webHits.length&&lastQ==q?webHits.map((h,i)=>'<button class="web" onclick="pickWeb('+i+')">'+h.name+'<br><small>'+Math.round(h.w[0])+' kcal</small></button>').join(''):'';
+ }
+ html+='<button class="add" onclick="openOwn()">+ Selbst eintragen</button>';
+ $('sug').innerHTML=html;
+ if(online&&q.length>2&&q!==lastQ){lastQ=q;webSearch(raw)}
+}
+
+async function webSearch(text){
+ try{
+  const u='https://world.openfoodfacts.org/cgi/search.pl?search_terms='+encodeURIComponent(text)+'&search_simple=1&action=process&json=1&page_size=15&fields=product_name,brands,nutriments';
+  const j=await (await fetch(u)).json();
+  webHits=[];
+  (j.products||[]).forEach(p=>{
+   const x=p.nutriments||{};
+   if(!p.product_name||x['energy-kcal_100g']===undefined)return;
+   const name=(p.brands?p.brands.split(',')[0]+' ':'')+p.product_name;
+   if(webHits.some(h=>h.name==name))return;
+   webHits.push({name:name.slice(0,40),w:[x['energy-kcal_100g']||0,x.proteins_100g||0,x.fat_100g||0,x.carbohydrates_100g||0,x.sugars_100g||0]});
+  });
+  webHits=webHits.slice(0,6);
+  if($('q').value.trim().toLowerCase()===text.toLowerCase())suggest(true);
+ }catch(e){}
 }
 
 function pick(n){
- basket.push({name:n,gramm:100,w:LISTE[n].slice()});
- $('q').value='';$('sug').innerHTML='';drawBasket();
+ basket.push({name:n,gramm:100,w:alleFood()[n].slice()});
+ $('q').value='';$('sug').innerHTML='';webHits=[];lastQ='';drawBasket();
 }
 
-// Rezept erkennen: findet alle bekannten Zutaten mit Mengen
+function pickWeb(i){
+ const h=webHits[i];
+ basket.push({name:h.name,gramm:100,w:h.w.slice()});
+ $('q').value='';$('sug').innerHTML='';webHits=[];lastQ='';drawBasket();
+}
+
+function openOwn(){
+ $('oName').value=$('q').value.trim();
+ $('oK').value='';$('oE').value='';$('oF').value='';$('oKH').value='';$('oZ').value='';
+ $('ownBox').style.display='block';
+ $('ownBox').scrollIntoView({behavior:'smooth'});
+}
+
+function saveOwn(){
+ const n=$('oName').value.trim();
+ if(!n||!$('oK').value){alert('Bitte Name und kcal eintragen.');return}
+ const o=OWN();
+ o[n]=[+$('oK').value||0,+$('oE').value||0,+$('oF').value||0,+$('oKH').value||0,+$('oZ').value||0];
+ save('own',o);
+ $('ownBox').style.display='none';
+ pick(n);
+}
+
+// Rezept erkennen
 function findFood(text){
  const t=text.toLowerCase();
+ const F=alleFood();
  let best=null;
- Object.keys(LISTE).forEach(n=>{
+ Object.keys(F).forEach(n=>{
   const k=n.toLowerCase();
   const stamm=k.length>5?k.slice(0,k.length-1):k;
   if(t.indexOf(stamm)>-1&&(!best||k.length>best.length))best=n;
@@ -244,7 +324,7 @@ function findFood(text){
 function parseRezept(){
  const txt=$('rez').value.toLowerCase().replace(/ und /g,',').replace(/ mit /g,',').replace(/\n/g,',');
  const parts=txt.split(/[,;]+/);
- let added=0;
+ const F=alleFood();
  parts.forEach(p=>{
   p=p.trim();if(!p)return;
   const m=p.match(/(\d+(?:[.,]\d+)?)\s*(kilo|kg|gramm|g|stück|stk|el|esslöffel|tl)?/);
@@ -258,8 +338,8 @@ function parseRezept(){
    if(u=='tl')gramm*=5;
   }
   const n=findFood(p);
-  if(n){basket.push({name:n,gramm:gramm,w:LISTE[n].slice()});added++}
-  else basket.push({name:p.replace(/[0-9]/g,'').trim()||'Unbekannt',gramm:gramm,w:[0,0,0,0,0],unbekannt:true});
+  if(n)basket.push({name:n,gramm:gramm,w:F[n].slice()});
+  else basket.push({name:p.replace(/[0-9]/g,'').replace(/\b(gramm|kilo|kg|stück|stk|el|tl|g)\b/g,'').trim()||'Unbekannt',gramm:gramm,w:[0,0,0,0,0],unbekannt:true});
  });
  $('rez').value='';drawBasket();
 }
@@ -273,9 +353,16 @@ function sum(list){
 function fmt(s){return '<b>'+s[0]+' kcal</b> · E '+s[1]+' g · F '+s[2]+' g · KH '+s[3]+' g · Zucker '+s[4]+' g'}
 
 function drawBasket(){
- $('basket').innerHTML=basket.map((p,i)=>'<div class="card"><b>'+p.name+'</b> <button class="r" onclick="basket.splice('+i+',1);drawBasket()">x</button>'+(p.unbekannt?'<br><small>Nicht erkannt. Trage die kcal pro 100 g selbst ein.</small>':'')+'<div class="row"><div><small>Gramm</small><input type="number" inputmode="decimal" value="'+p.gramm+'" onchange="basket['+i+'].gramm=+this.value;drawBasket()"></div>'+(p.unbekannt?'<div><small>kcal/100 g</small><input type="number" inputmode="decimal" value="'+p.w[0]+'" onchange="basket['+i+'].w[0]=+this.value;drawBasket()"></div>':'')+'</div>'+fmt(sum([p]))+'</div>').join('');
+ $('basket').innerHTML=basket.map((p,i)=>'<div class="card"><b>'+p.name+'</b> <button class="r" onclick="basket.splice('+i+',1);drawBasket()">x</button>'+(p.unbekannt?'<br><small>Nicht erkannt. Trage die Werte pro 100 g selbst ein, dann merkt sich die App das Lebensmittel.</small>':'')+'<div class="row"><div><small>Gramm</small><input type="number" inputmode="decimal" value="'+p.gramm+'" onchange="basket['+i+'].gramm=+this.value;drawBasket()"></div>'+(p.unbekannt?'<div><small>kcal/100 g</small><input type="number" inputmode="decimal" value="'+p.w[0]+'" onchange="basket['+i+'].w[0]=+this.value;drawBasket()"></div>':'')+'</div>'+(p.unbekannt?'<button class="r" style="margin-top:8px" onclick="rememberBasket('+i+')">Für später merken</button><br>':'')+fmt(sum([p]))+'</div>').join('');
  $('saveBtn').style.display=basket.length?'block':'none';
  $('mealName').textContent=MEALS[meal];
+}
+
+function rememberBasket(i){
+ const p=basket[i];
+ if(!p.w[0]){alert('Trage zuerst die kcal pro 100 g ein.');return}
+ const o=OWN();o[p.name]=p.w.slice();save('own',o);
+ p.unbekannt=false;drawBasket();
 }
 
 function saveMeal(){
@@ -385,7 +472,7 @@ function sugEx(){
  if(!q){$('exSug').innerHTML='';return}
  const hits=UEBUNGEN.filter(n=>n.toLowerCase().indexOf(q)>-1).slice(0,8);
  let html=hits.map(n=>'<button data-n="'+n+'" onclick="addPlanEx(this.dataset.n)">'+n+'</button>').join('');
- html+='<button onclick="addPlanEx($(\'newEx\').value.trim())">+ neu: '+raw+'</button>';
+ html+='<button class="add" onclick="addPlanEx($(\'newEx\').value.trim())">+ neu: '+raw+'</button>';
  $('exSug').innerHTML=html;
 }
 
